@@ -28,6 +28,8 @@ R = required (at least one document of the type), O = optional (add it when it h
 
 Six document types are outside the required sets: `DEV` (one per project), `INF` (system level), the `AD` and `OI` logs (system level; a component keeps its own, in `decisions.md` and `open-items.md`, only for entries that affect nothing outside it), and the product increments `PI` (system level; a project keeps its own only for increments that touch nothing outside it), and the proposals `PRP` (system level; a project keeps its own only for proposals that touch nothing outside it). See [Document types](README.md#document-types).
 
+Any profile may add properties and TLA+ models ([Properties and models](README.md#properties-and-models)). They are worth it for a `protocol`, and for a `service` or `device` whose behaviour is concurrent or distributed.
+
 ## Choosing a profile
 
 | Profile | Choose it when the component ... | Examples |

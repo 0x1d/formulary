@@ -84,6 +84,15 @@ planned: []
 | --- | --- |
 | CF-01 | <a provider shall ...> |
 
+<!-- Properties: what must hold in every run of the protocol, across all interleavings of messages (Formulary README, Properties and models). Optional.
+     INV = safety (never), LIV = liveness (eventually). Item ids are numbered per component. Each one is checked by a model in models/<name>.tla,
+     listed under `models` in the front matter, and has a model-check row in VER. Delete the table if the contract has no properties. -->
+
+| Id | Property |
+| --- | --- |
+| INV-01 | <Neither side shall ever ...> |
+| LIV-01 | <When <trigger>, eventually ...> |
+
 ## 9 Changes
 
 <!-- One row per released version of the contract, newest first. Consumers need it to upgrade; it is the only change history kept in a document. -->

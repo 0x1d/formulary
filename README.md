@@ -1,8 +1,8 @@
 ---
 title: Formulary
-version: 0.2.1
+version: 0.2.2
 status: Draft
-date: 2026-11-12
+date: 2026-12-17
 ---
 
 # Formulary
@@ -88,7 +88,9 @@ flowchart TB
 | **Manifest** | The component's `README.md`: front matter stating id, profile, status, dependencies and documents |
 | **Product increment** | A set of features the system gains together. The system evolves through product increments; each is specified in a `PI` document before it is built ([Product increments](#product-increments)) |
 | **Proposal** | A suggested change or new component, written before it is specified. It is a `PRP` document; once accepted, its content moves into the documents that specify it ([Proposals](#proposals)) |
-| **Item** | A numbered entry inside a document: requirement, decision, open item, interface message |
+| **Item** | A numbered entry inside a document: requirement, property, decision, open item, interface message |
+| **Property** | A statement about every possible run of a component or protocol: a safety property (`INV`, nothing bad ever happens) or a liveness property (`LIV`, something good eventually happens) ([Properties and models](#properties-and-models)) |
+| **Model** | A TLA+ specification of a component's or a protocol's behaviour, small enough for a model checker to explore every state, against which its properties are checked ([Properties and models](#properties-and-models)) |
 
 ## Document types
 
@@ -155,6 +157,7 @@ Every workspace that follows the standard has the same root. Code is grouped by 
 │       │   │   ├── README.md      manifest
 │       │   │   ├── requirements.md  architecture.md  interfaces.md ...
 │       │   │   ├── interfaces/    sub-documents: http-api.md ...
+│       │   │   ├── models/        optional TLA+ models: <name>.tla, <name>.cfg
 │       │   │   └── <module>/      optional nested component, same structure
 │       │   └── guides/            optional user documentation: how-tos, concepts, reference
 │       ├── <component>/           code of one component
@@ -177,7 +180,7 @@ Every workspace that follows the standard has the same root. Code is grouped by 
 
 **Naming.** A component's name is the name of its code folder: `gateway` has its code in `projects/sensor/gateway/`, its documents in `projects/sensor/docs/gateway/` and the id `home/sensor/gateway`. The name is unique within its project only; the full id makes it unique in the system, so it does not repeat the project. Components of one kind may share a grouping folder (`projects/sensor/adapters/<name>/` -> `adapter-<name>`). A package's name is its folder name. The manifest's `code` field is authoritative where a project deviates.
 
-**Reserved names.** A project, component or module is never named like a document type's file or folder (`requirements`, `architecture`, `interfaces`, `design`, `ux`, `security`, `operations`, `hardware`, `verification`, `development`, `infrastructure`, `decisions`, `open-items`, `increments`, `proposals`), nor `guides` or `packages`.
+**Reserved names.** A project, component or module is never named like a document type's file or folder (`requirements`, `architecture`, `interfaces`, `design`, `ux`, `security`, `operations`, `hardware`, `verification`, `development`, `infrastructure`, `decisions`, `open-items`, `increments`, `proposals`), nor `guides`, `models` or `packages`.
 
 **Promotion.** When a second project needs code from a project, that code moves to `packages/` and becomes a `library` component with its own `IFC`. Projects never import from each other's folders.
 
@@ -255,6 +258,7 @@ Every artifact has exactly one fully qualified id. It is a path from the system 
 | Nested component (module) | `<component id>/<module>`, to any depth | `home/web/app/editor` |
 | Type document | `<owner id>/<file name without .md>`; the owner is a component, a project or the system | `home/sensor/gateway/requirements`, `home/sensor/development`, `home/architecture` |
 | Sub-document | `<type document id>/<file name without .md>` | `home/sensor/gateway/interfaces/http-api`, `home/architecture/integration` |
+| Model | `<owner id>/models/<file name without .tla>` | `home/sensor/protocol/models/upload_session` |
 | Item | `<owner id>/<item>`; the owner is the component, project or system whose document defines it | `home/web/app/FR-012`, `home/AD-14` |
 
 **Id and path.** A document's id is its path without `.md`, counted from the system. The workspace's `docs/` is the system's folder; `projects/` and the `docs/` segment inside a project or package are left out. A manifest or index (`README.md`) has the id of its folder.
@@ -276,6 +280,8 @@ Names of systems, projects, packages, components and sub-documents are lowercase
 | Interface message / endpoint | `MSG-NN` / `EP-NN` |
 | Library function / command | `FN-NN` / `CMD-NN` |
 | Conformance rule | `CF-NN` |
+| Safety property (invariant) | `INV-NN` |
+| Liveness property | `LIV-NN` |
 | Threat | `TH-NN` |
 | Decision | `AD-NN` |
 | Open item | `OI-NN` |
@@ -317,7 +323,7 @@ Every document starts with YAML front matter. It is the machine-readable part: i
 | --- | --- | --- |
 | `id` | Every document | The full id ([Identifiers](#identifiers)) |
 | `title` | Every document | The title ([Titles and file names](#titles-and-file-names)) |
-| `type` | Every document | The document type code (`REQ`, `IFC`, ...); a sub-document has the type of its type document. Others: `manifest`, `index` |
+| `type` | Every document | The document type code (`REQ`, `IFC`, ...); a sub-document has the type of its type document. Others: `manifest`, `index`, `model` |
 | `owner` | Every document | Full id of the component, project or system the document belongs to |
 | `standard` | System manifest, project index | The standard and version the documents conform to: `formulary/0.2` ([Conformance](#conformance)) |
 | `status` | Every document but indexes | `Draft` or `Accepted`; in a manifest `draft`, `active` or `deprecated` |
@@ -326,6 +332,7 @@ Every document starts with YAML front matter. It is the machine-readable part: i
 | `depends` | Documents | Full ids of the documents this one is derived from. A change to one of them may require a change here, and they are read first |
 | `related` | Documents | Full ids of documents worth reading alongside, with no derivation either way |
 | `planned` | Documents | The planned changes the document specifies, with their dependencies ([Planned work](#planned-work)). `[]` when there are none |
+| `models` | Documents | Full ids of the models that check the properties this document defines ([Properties and models](#properties-and-models)). Left out when there are none |
 | `includes` | `PI` | Full ids of planned changes specified in component documents that belong to this increment ([Product increments](#product-increments)). `[]` when there are none |
 | `profile`, `summary`, `code` | Manifest | Explained in [component.md](templates/component.md) |
 | `documents` | Manifest | Full ids of the component's type documents. Sub-documents are listed by their type document |
@@ -362,11 +369,26 @@ planned:
 
 - **Descriptive.** Write what exists, what it does and what its contract is, in the present tense. Do not write task lists, journals or dated plan files. The one history kept in a document is the change table of an `IFC`. A `PI` describes a target state in the same way, and it is removed once that state is built ([Product increments](#product-increments)). A `PRP` describes a suggested state in the same way, and it is removed once accepted or rejected ([Proposals](#proposals)).
 - **One fact, one place.** Link to a fact; never restate it. Requirements belong in `REQ`, contracts in `IFC`, rationale in `AD`.
-- **Testable.** Every requirement has an acceptance criterion and at least one row in `VER`. A requirement that modules meet together has a `trace` row naming their requirements ([Modules](#modules)). System requirements are traced to component requirements in the same way (see [System documents](#system-documents)).
+- **Testable.** Every requirement and every property has an acceptance criterion and at least one row in `VER`. A requirement that modules meet together has a `trace` row naming their requirements ([Modules](#modules)). System requirements are traced to component requirements in the same way (see [System documents](#system-documents)).
 - **EARS for requirements.** `The <component> shall <response>.` / `When <trigger>, the <component> shall <response>.` / `While <state>, ...` / `If <unwanted condition>, then ...`
 - **Diagrams** are Mermaid, kept next to the text that explains them.
 - **Plain ASCII text.** Use `-` for dashes and ranges (never em or en dashes), `->` for arrows, `...` for ellipses, `>=` / `<=` for comparisons, and words instead of symbols: "section 5.5", not the section sign. Footnote markers are `(1)`, not superscripts. Box-drawing characters in directory trees inside code blocks are the only exception.
 - **Guidance comments.** Templates carry `<!-- ... -->` notes saying what belongs in each section. Delete them once the section is filled. A section that does not apply reads `Not applicable - <reason>.`; it is never left out.
+
+## Properties and models
+
+Tests show that the runs someone thought of behave. A model shows that every run within a bound behaves: every interleaving of messages, every crash point, every race. Formulary uses TLA+ for this, checked with TLC. Models are optional for every profile. They pay off where behaviour is concurrent or distributed: a `protocol`, a `service` with sessions or queues, a `device` talking to a server. They are not meant for user interfaces or data transformations; a property-based test on the requirement covers those better.
+
+| Rule | Detail |
+| --- | --- |
+| Properties | `INV-NN` (safety: a state that must never occur) and `LIV-NN` (liveness: a state that must eventually follow another) are items like requirements. They are defined in a Properties table of the document that specifies the behaviour: the `IFC` for a contract (in the template, under Conformance), the `DES` for the inside of a component (under State and behaviour). Each is a plain sentence: `The <component> shall never ...` / `When <trigger>, eventually ...` |
+| Model files | A model is a TLA+ module in the owner's `models/` folder: `models/<name>.tla` with the TLC configuration `models/<name>.cfg` next to it. The name is lowercase words joined by `_`, because TLA+ module names cannot contain `-`, and the module name equals the file name. Its id is `<owner id>/models/<name>` |
+| Header | The module opens with a comment naming the document whose behaviour it models (full id), what it covers and what it leaves out. When that explanation outgrows a comment, it moves to `models/<name>.md` with `type: model`; the folder then holds one such document per model that needs one |
+| Linking | The defining document lists its models under `models` in front matter. Each property is a TLA+ operator named after its local id with `_`: `INV-01` is `INV_01`. The `.cfg` names it under `INVARIANT` or `PROPERTY`, and its bounds under `CONSTANT` |
+| Abstraction | A model leaves out what its properties do not depend on (payloads, audio, timers as durations) and keeps what they do: states, messages in flight, the order of events. Fairness conditions and other assumptions are stated in the module and in the property's sentence when the property needs them |
+| Verification | A property's `VER` row has the method `model-check`. Its Check names the command, the configuration and the bounds: `` `tlc models/upload_session.cfg` (MaxTurns=3) ``. A model check proves the property for the bounded model only; the bound is part of the evidence |
+| Planned | A property can be **Planned** like a requirement. The model of a planned change may land before its code, and its check then belongs in the change's **Done when** |
+| Spec and model disagree | The prose is the contract. A counterexample from the model is either a defect in the spec (fix the document, then the model) or a model too abstract to hold the property (fix the model). It is never silenced by weakening the property without saying so in the defining document |
 
 ## Workflow
 
@@ -444,7 +466,7 @@ A proposal suggests a change or a new component before it is specified. Its `PRP
 | --- | --- |
 | State it | The system manifest (`docs/README.md`) and every project index carry `standard: formulary/<version>` in their front matter: the version of this standard their documents conform to |
 | Reference, don't copy | Documents link to the standard. Its rules and templates are not copied into the workspace |
-| Check it | [check-docs.py](check-docs.py) tests what can be tested mechanically: front matter, id equals path, links, referenced ids, plain ASCII. It runs on a whole workspace, or on one `docs` folder with its id prefix |
+| Check it | [check-docs.py](check-docs.py) tests what can be tested mechanically: front matter, id equals path, links, referenced ids, plain ASCII, and that every property has its operator in a listed model and a `VER` row. It runs on a whole workspace, or on one `docs` folder with its id prefix |
 | Versions | The standard is versioned `major.minor.patch`. A change that makes conforming documents non-conforming raises the major version (before 1.0, the minor version) |
 
 ## For agents
@@ -456,5 +478,6 @@ A proposal suggests a change or a new component before it is specified. Its `PRP
 - A manifest with `parent` describes a module: read the parent's `ARCH` before the module's documents.
 - The manifest lists the profile, the documents and the dependencies. Read `REQ` and the `IFC` of every dependency before reading or writing code.
 - Never implement a **Planned** section partially without saying which slices are done.
+- Before changing code that a model covers (the manifest's documents list it under `models`), read the model and run its check after the change.
 - If the spec is silent or ambiguous, add an `OI` entry and ask; do not invent behaviour.
 - When code and spec disagree, report it. Do not silently change either.

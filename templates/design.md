@@ -40,6 +40,15 @@ stateDiagram-v2
     Idle --> Active: <event>
 ```
 
+<!-- Properties: what must hold in every run of the behaviour above (Formulary README, Properties and models). Optional.
+     INV = safety (never), LIV = liveness (eventually). Each one is checked by a model in models/<name>.tla, listed under `models` in the front matter,
+     and has a model-check row in VER. Delete the table if the component has no properties. -->
+
+| Id | Property |
+| --- | --- |
+| INV-01 | <The component shall never ...> |
+| LIV-01 | <When <trigger>, eventually ...> |
+
 ## 4 Key flows
 
 <!-- Internal sequences that are not visible at ARCH level. -->
