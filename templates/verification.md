@@ -14,7 +14,7 @@ planned: []
 
 <Summary: one paragraph saying what this document establishes and its main points.>
 
-<!-- Proves that each requirement and conformance rule is met. Every FR, OR and CF has at least one row; one row per check.
+<!-- Proves that each requirement, conformance rule and property is met. Every FR, OR, CF, INV and LIV has at least one row; one row per check.
      A requirement without a row is unverified; a test without a requirement is suspicious. -->
 
 ## 1 Strategy
@@ -23,18 +23,21 @@ planned: []
 | --- | --- | --- | --- |
 | Unit | <framework> | `<command>` | CI |
 | Integration | <framework> | `<command>` | CI |
+| Model | TLC | `tlc models/<name>.cfg` | CI |
 | End-to-end / manual | <tool> | <procedure> | <release / on device> |
 
 ## 2 Traceability
 
 <!-- Method: test (automated), inspection (review of code or config), demo (manual, scripted below), analysis (measurement or calculation),
-     trace (met by the requirements of modules named in Check, by their full ids).
+     trace (met by the requirements of modules named in Check, by their full ids),
+     model-check (a TLA+ model explored by TLC; Check names the command, the .cfg and the bounds, see Formulary README, Properties and models).
      Status: pass, fail, not built (requirement is Planned), missing (no check yet). -->
 
 | Requirement | Method | Check | Status |
 | --- | --- | --- | --- |
 | <component-id>/FR-001 | test | `<path/to/test>::<test name>` | pass |
 | <component-id>/OR-001 | analysis | <measurement procedure> | missing |
+| <component-id>/INV-01 | model-check | `tlc models/<name>.cfg` (<bounds>) | pass |
 
 ## 3 Manual procedures
 
